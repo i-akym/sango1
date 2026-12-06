@@ -47,6 +47,8 @@ public interface PTypeSkel {
 
   PTypeSkel resolveBindings(Bindings bindings);
 
+  CastResult castFreeVarConcrete(Bindings bindings);
+
   PTypeSkel instanciate(InstanciationContext context);
 
   Bindings accept(PTypeSkel type, Bindings bindings) throws CompileException ;
