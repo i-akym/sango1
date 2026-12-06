@@ -169,6 +169,18 @@ public class PFeatureSkel {
     return create(this.theCompiler, this.srcInfo, this.fnameKey, ps);
   }
 
+  CastResult castFreeVarConcrete(PTypeSkel.Bindings bindings) {
+    PTypeSkel.Bindings bx = bindings;
+    PTypeSkel[] ps = new PTypeSkel[this.params.length];
+    for (int i = 0; i < this.params.length; i++) {
+      PTypeSkel.CastResult cr = this.params[i].castFreeVarConcrete(bx);
+      bx = cr.bindings;
+      ps[i] = cr.casted;
+    }
+    PFeatureSkel f = create(this.theCompiler, this.srcInfo, this.fnameKey, ps);
+    return CastResult.create(f, bx);
+  }
+
   PFeatureSkel instanciate(PTypeSkel.InstanciationContext context) {
     PTypeSkel[] ps = new PTypeSkel[this.params.length];
     for (int i = 0; i < this.params.length; i++) {
@@ -403,6 +415,18 @@ public class PFeatureSkel {
       return create(this.srcInfo, fs);
     }
 
+    ListCastResult castFreeVarConcrete(PTypeSkel.Bindings bindings) {
+      PTypeSkel.Bindings bx = bindings;
+      PFeatureSkel[] fs = new PFeatureSkel[this.features.length];
+      for (int i = 0; i < this.features.length; i++) {
+        CastResult cr = this.features[i].castFreeVarConcrete(bx);
+        bx = cr.bindings;
+        fs[i] = cr.casted;
+      }
+      List L = create(this.srcInfo, fs);
+      return ListCastResult.create(L, bx);
+    }
+
     List instanciate(PTypeSkel.InstanciationContext context) {
       PFeatureSkel[] fs = new PFeatureSkel[this.features.length];
       for (int i = 0; i < this.features.length; i++) {
@@ -478,6 +502,34 @@ public class PFeatureSkel {
       }
       return MFeature.List.create(fs);
     }
+  }
+
+  static class CastResult {
+    PFeatureSkel casted;
+    PTypeSkel.Bindings bindings;
+
+    static CastResult create(PFeatureSkel casted, PTypeSkel.Bindings bindings) {
+      CastResult r = new CastResult();
+      r.casted = casted;
+      r.bindings = bindings;
+      return r;
+    }
+
+    private CastResult() {}
+  }
+
+  static class ListCastResult {
+    List casted;
+    PTypeSkel.Bindings bindings;
+
+    static ListCastResult create(List casted, PTypeSkel.Bindings bindings) {
+      ListCastResult r = new ListCastResult();
+      r.casted = casted;
+      r.bindings = bindings;
+      return r;
+    }
+
+    private ListCastResult() {}
   }
 
   static class JoinResult {
