@@ -363,7 +363,7 @@ public class PTypeVarSkel implements PTypeSkel {
     PTypeSkel.CastResult cr;
     if (this.requiresConcrete && !tv.isConcrete()) {
       cr = tv.castFreeVarConcrete(bx);
-      bx = this.accept1GivenFree((PTypeVarSkel)cr.casted, cr.bindings);  // retry
+      bx = this.accept(cr.casted, cr.bindings);  // retry
     } else if (tv.requiresConcrete && !this.isConcrete()) {
       bx = null;  // failed
     } else if (this.features == null && tv.features == null) {
@@ -495,18 +495,18 @@ public class PTypeVarSkel implements PTypeSkel {
     PTypeSkel.Bindings bx = bindings;
     if (this.requiresConcrete && !tv.isConcrete()) {
       cr = tv.castFreeVarConcrete(bx);
-      bx = this.accept1FreeFree((PTypeVarSkel)cr.casted, cr.bindings);  // retry
+      bx = this.accept(cr.casted, cr.bindings);  // retry
     } else if (tv.requiresConcrete && !this.isConcrete()) {
       cr = this.castFreeVarConcrete(bx);
-      bx = ((PTypeVarSkel)cr.casted).accept1FreeFree(tv, cr.bindings);  // retry
+      bx = cr.casted.accept(tv, cr.bindings);  // retry
     } else if (this.features == null && tv.features == null) {
       bx = bx.bind(this, tv);  // done
     } else if (this.features != null && tv.features == null) {
       cr = tv.castToVar(tv.requiresConcrete, this.features, bx);
-      bx = this.accept1FreeFree(tv, cr.bindings);  // retry
+      bx = this.accept(cr.casted, cr.bindings);  // retry
     } else if (this.features == null && tv.features != null) {
       cr = this.castToVar(this.requiresConcrete, tv.features, bx);
-      bx = ((PTypeVarSkel)cr.casted).accept1FreeFree(tv, cr.bindings);  // retry
+      bx = cr.casted.accept(tv, cr.bindings);  // retry
     } else if (tv.features.includesVar(this.varSlot, bx)) {
       bx = null;  // failed
     } else {
@@ -524,7 +524,7 @@ public class PTypeVarSkel implements PTypeSkel {
     PTypeSkel.Bindings bx = bindings;
     if (this.features == null) {
       cr = this.castToVar(this.requiresConcrete, tv.features, bx);
-      bx = ((PTypeVarSkel)cr.casted).accept1FreeAnonym(tv, cr.bindings);  // retry
+      bx = cr.casted.accept(tv, cr.bindings);  // retry
     } else if (tv.features.includesVar(this.varSlot, bx)) {
       bx = null;  // failed
     } else {
