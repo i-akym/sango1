@@ -427,27 +427,15 @@ public class PTypeVarSkel implements PTypeSkel {
   System.out.print("PTypeVarSkel#accept1FreeSome "); System.out.print(this); System.out.print(" "); System.out.print(tr); System.out.print(" "); System.out.println(bindings);
 }
     PTypeSkel.Bindings bx = bindings;
+    PTypeSkel.CastResult cr;
     if (tr.includesVar(this.varSlot, bx)) {
-/* DEBUG */ if (PTypeGraph.DEBUG > 1) {
-  System.out.print("PTypeVarSkel#accept1FreeSome 1 "); System.out.print(this); System.out.print(" "); System.out.print(tr); System.out.print(" "); System.out.println(bx);
-}
       bx = null;
+    } else  if (this.features == null || (bx = this.features.acceptObj(tr, bx)) != null) {
+      cr = this.castToSome(tr, bx);
+      bx = cr.bindings;
+      bx = cr.casted.accept(tr, bx);  // retry
     } else {
-/* DEBUG */ if (PTypeGraph.DEBUG > 1) {
-  System.out.print("PTypeVarSkel#accept1FreeSome 2 "); System.out.print(this); System.out.print(" "); System.out.print(tr); System.out.print(" "); System.out.println(bx);
-}
-      bx = bx.bind(this, tr);  // this.varSlot might be bound in accepting features, so bind this.varSlot first
-      if (this.features == null || (bx = this.features.acceptObj(tr, bx)) != null) {
-/* DEBUG */ if (PTypeGraph.DEBUG > 1) {
-  System.out.print("PTypeVarSkel#accept1FreeSome 2a "); System.out.print(this); System.out.print(" "); System.out.print(tr); System.out.print(" "); System.out.println(bx);
-}
-        ;  // ok
-      } else {
-/* DEBUG */ if (PTypeGraph.DEBUG > 1) {
-  System.out.print("PTypeVarSkel#accept1FreeSome 2b "); System.out.print(this); System.out.print(" "); System.out.print(tr); System.out.print(" "); System.out.println(bx);
-}
-        bx = null;
-      }
+      bx = null;  // failed
     }
     return bx;
   }
