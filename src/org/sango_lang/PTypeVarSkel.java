@@ -770,32 +770,23 @@ public class PTypeVarSkel implements PTypeSkel {
 }
     PTypeSkel.Bindings bx = bindings;
     PTypeSkel.CastResult cr;
-    if (this.features == null) {
-/* DEBUG */ if (PTypeGraph.DEBUG > 1) {
-  System.out.print("PTypeVarSkel#require1FreeFree A "); System.out.print(this); System.out.print(" "); System.out.print(tv); System.out.print(" "); System.out.println(bx);
-}
-      cr = tv.castToVar(this.requiresConcrete | tv.requiresConcrete, tv.features, bx);
-      bx = cr.bindings;
-      bx = bx.bind(this, cr.casted);
-    } else if (tv.features == null) {
-/* DEBUG */ if (PTypeGraph.DEBUG > 1) {
-  System.out.print("PTypeVarSkel#require1FreeFree B "); System.out.print(this); System.out.print(" "); System.out.print(tv); System.out.print(" "); System.out.println(bx);
-}
-      cr = tv.castToVar(this.requiresConcrete | tv.requiresConcrete, this.features, bx);
-      bx = cr.bindings;
-      bx = bx.bind(this, cr.casted);
-    } else if ((bx = this.features.acceptList(tv.features, bx)) != null) {
-/* DEBUG */ if (PTypeGraph.DEBUG > 1) {
-  System.out.print("PTypeVarSkel#require1FreeFree C "); System.out.print(this); System.out.print(" "); System.out.print(tv); System.out.print(" "); System.out.println(bx);
-}
-      cr = tv.castToVar(this.requiresConcrete | tv.requiresConcrete, this.features, bx);
-      bx = cr.bindings;
-      bx = bx.bind(this, cr.casted);
+    if (this.requiresConcrete && !tv.isConcrete()) {
+      cr = tv.castFreeVarConcrete(bx);
+      bx = this.require(cr.casted, cr.bindings);  // retry
+    } else if (tv.requiresConcrete && !this.isConcrete()) {
+      bx = null;  // failed
+    } else if (this.features == null && tv.features == null) {
+      ;  // done
+      // bx = bx.bind(this, tv);  // done
+    } else if (this.features != null && tv.features == null) {
+      bx = null;  // failed
+    } else if (this.features == null && tv.features != null) {
+      bx = null;  // failed
+    } else if (tv.features.includesVar(this.varSlot, bx)) {
+      bx = null;  // failed
     } else {
-/* DEBUG */ if (PTypeGraph.DEBUG > 1) {
-  System.out.print("PTypeVarSkel#require1FreeFree D "); System.out.print(this); System.out.print(" "); System.out.print(tv); System.out.print(" "); System.out.println(bx);
-}
-      bx = null;
+      // bx = bx.bind(this, tv);
+      bx = this.features.requireList(tv.features, bx);
     }
     return bx;
   }
