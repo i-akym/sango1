@@ -510,12 +510,16 @@ public class PTypeVarSkel implements PTypeSkel {
 }
     PTypeSkel.CastResult cr;
     PTypeSkel.Bindings bx = bindings;
-    if (this.features == null) {
+    if (this.requiresConcrete && !tv.isConcrete()) {
+      cr = tv.castFreeVarConcrete(bx);
+      bx = this.accept(cr.casted, cr.bindings);  // retry
+    } else if (this.features == null) {
       cr = this.castToVar(this.requiresConcrete, tv.features, bx);
       bx = cr.casted.accept(tv, cr.bindings);  // retry
     } else if (tv.features.includesVar(this.varSlot, bx)) {
       bx = null;  // failed
     } else {
+      bx = bx.bind(this, tv);
       bx = this.features.acceptList(tv.features, bx);
     }
     return bx;
