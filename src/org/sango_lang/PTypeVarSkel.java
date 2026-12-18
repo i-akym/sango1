@@ -273,7 +273,7 @@ public class PTypeVarSkel implements PTypeSkel {
   PTypeSkel.Bindings accept1AnonymGiven(PTypeVarSkel tv, PTypeSkel.Bindings bindings) throws CompileException {
     PTypeSkel.Bindings bx = bindings;
     if (tv.features == null) {
-      ;  // ok
+      bx = null;
     } else {
       bx = this.features.acceptList(tv.features, bx);
     }
