@@ -52,6 +52,15 @@ public class PTypeVarSkel implements PTypeSkel {
     return var;
   }
 
+  PTypeSkel.CastResult castToAnonym(PTypeSkel.Bindings bindings) {
+    if (this.varSlot == null) { throw new RuntimeException("Unexpected " + this); }
+    PTypeSkel.Bindings bx = bindings;
+    String n = this.name + ":(ANONYM)";
+    PTypeVarSkel v = create(this.theCompiler, this.srcInfo, n, null, false, this.features);
+    bx = bx.bind(this, v);
+    return PTypeSkel.CastResult.create(v, bx);
+  }
+
   PTypeSkel.CastResult castToVar(boolean newRequiresConcrete, PFeatureSkel.List newFeatures, PTypeSkel.Bindings bindings) {
     if (this.varSlot == null) { throw new RuntimeException("Unexpected " + this); }
     PTypeSkel.Bindings bx = bindings;
@@ -283,11 +292,7 @@ public class PTypeVarSkel implements PTypeSkel {
 
   PTypeSkel.Bindings accept1AnonymAnonym(PTypeVarSkel tv, PTypeSkel.Bindings bindings) throws CompileException {
     PTypeSkel.Bindings bx = bindings;
-    if (tv.features == null) {
-      ;  // ok
-    } else {
-      bx = this.features.acceptList(tv.features, bx);
-    }
+    bx = this.features.acceptList(tv.features, bx);
     return bx;
   }
 
@@ -519,8 +524,8 @@ public class PTypeVarSkel implements PTypeSkel {
     } else if (tv.features.includesVar(this.varSlot, bx)) {
       bx = null;  // failed
     } else {
-      bx = bx.bind(this, tv);
-      bx = this.features.acceptList(tv.features, bx);
+      cr = this.castToAnonym(bx);
+      bx = cr.casted.accept(tv, cr.bindings);  // retry
     }
     return bx;
   }
