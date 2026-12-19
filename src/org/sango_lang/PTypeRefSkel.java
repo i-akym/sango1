@@ -191,16 +191,26 @@ public class PTypeRefSkel implements PTypeSkel {
     return create(this.theCompiler, this.srcInfo, this.tconKey, ps);
   }
 
-  public PTypeSkel.CastResult castFreeVarConcrete(PTypeSkel.Bindings bindings) {
+  public PTypeSkel.CastResult tryEnsureConcrete(PTypeSkel.Bindings bindings) {
     PTypeSkel.Bindings bx = bindings;
+    PTypeSkel.CastResult cr;
     PTypeSkel[] ps = new PTypeSkel[this.params.length];
-    for (int i = 0; i < ps.length; i++) {
-      PTypeSkel.CastResult cr = this.params[i].castFreeVarConcrete(bx);
-      bx = cr.bindings;
-      ps[i] = cr.casted;
+    for (int i = 0; bx != null && i < ps.length; i++) {
+      cr = this.params[i].tryEnsureConcrete(bx);
+      if (cr != null) {
+        bx = cr.bindings;
+        ps[i] = cr.casted;
+      } else {
+        bx = null;
+      }
     }
-    PTypeRefSkel t = create(this.theCompiler, this.srcInfo, this.tconKey, ps);
-    return PTypeSkel.CastResult.create(t, bx);
+    if (bx != null) {
+      PTypeRefSkel t = create(this.theCompiler, this.srcInfo, this.tconKey, ps);
+      cr = PTypeSkel.CastResult.create(t, bx);
+    } else {
+      cr = null;
+    }
+    return cr;
   }
 
   public PTypeSkel instanciate(PTypeSkel.InstanciationContext context) {
