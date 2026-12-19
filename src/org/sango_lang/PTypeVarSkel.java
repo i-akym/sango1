@@ -616,7 +616,7 @@ public class PTypeVarSkel implements PTypeSkel {
   PTypeSkel.Bindings require1AnonymGiven(PTypeVarSkel tv, PTypeSkel.Bindings bindings) throws CompileException {
     PTypeSkel.Bindings bx = bindings;
     if (tv.features == null) {
-      ;  // ok
+      bx = null;  // failed
     } else {
       bx = this.features.requireList(tv.features, bx);
     }
@@ -626,7 +626,7 @@ public class PTypeVarSkel implements PTypeSkel {
   PTypeSkel.Bindings require1AnonymFree(PTypeVarSkel tv, PTypeSkel.Bindings bindings) throws CompileException {
     PTypeSkel.Bindings bx = bindings;
     if (tv.features == null) {
-      ;  // ok
+      bx = null;  // failed
     } else {
       bx = this.features.requireList(tv.features, bx);
     }
@@ -635,11 +635,7 @@ public class PTypeVarSkel implements PTypeSkel {
 
   PTypeSkel.Bindings require1AnonymAnonym(PTypeVarSkel tv, PTypeSkel.Bindings bindings) throws CompileException {
     PTypeSkel.Bindings bx = bindings;
-    if (tv.features == null) {
-      ;  // ok
-    } else {
-      bx = this.features.requireList(tv.features, bx);
-    }
+    bx = this.features.requireList(tv.features, bx);
     return bx;
   }
 
