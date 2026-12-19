@@ -144,7 +144,7 @@ public class PTypeVarSkel implements PTypeSkel {
     return t;
   }
 
-  public PTypeSkel.CastResult castFreeVarConcrete(PTypeSkel.Bindings bindings) {
+  public PTypeSkel.CastResult tryEnsureConcrete(PTypeSkel.Bindings bindings) {
     PTypeSkel.Bindings bx = bindings;
     PTypeSkel.CastResult cr;
     PTypeSkel t = bx.lookup(this);
@@ -155,20 +155,28 @@ public class PTypeVarSkel implements PTypeSkel {
     if (cat == PTypeSkel.CAT_BOTTOM) {
       cr = PTypeSkel.CastResult.create(t, bx);
     } else if (cat == PTypeSkel.CAT_SOME) {
-      cr = t.castFreeVarConcrete(bx);
-      bx = cr.bindings;
-      cr = PTypeSkel.CastResult.create(cr.casted, bx);
+      cr = t.tryEnsureConcrete(bx);
+      if (cr != null) {
+        bx = cr.bindings;
+        cr = PTypeSkel.CastResult.create(cr.casted, bx);
+      } else {
+        bx = null;
+      }
     } else if (cat == PTypeSkel.CAT_VAR) {
       PTypeVarSkel tv = (PTypeVarSkel)t;
       if (bx.isGivenTVar(tv)) {
-        cr = PTypeSkel.CastResult.create(tv, bx);  // nop
+        cr = tv.requiresConcrete? PTypeSkel.CastResult.create(tv, bx): null;
       } else if (tv.features != null) {
         cr = tv.castToVar(true, null, bx);  // make concrete copy anyway
         bx = cr.bindings;
-        PFeatureSkel.ListCastResult flcr = tv.features.castFreeVarConcrete(bx);
-        bx = flcr.bindings;
-        ((PTypeVarSkel)cr.casted).features = flcr.casted;  // replace
-        cr = PTypeSkel.CastResult.create(cr.casted, bx);
+        PFeatureSkel.ListCastResult flcr = tv.features.tryEnsureConcrete(bx);
+        if (flcr != null) {
+          bx = flcr.bindings;
+          ((PTypeVarSkel)cr.casted).features = flcr.casted;  // replace
+          cr = PTypeSkel.CastResult.create(cr.casted, bx);
+        } else {
+          cr = null;
+        }
       } else if (tv.requiresConcrete) {
         cr = PTypeSkel.CastResult.create(tv, bx);  // already done
       } else  {
@@ -180,10 +188,14 @@ public class PTypeVarSkel implements PTypeSkel {
       PTypeVarSkel tv = (PTypeVarSkel)t;
       PTypeVarSkel tv2 = create(this.theCompiler, this.srcInfo, this.name, PTypeVarSlot.create(), this.requiresConcrete, null);
       bx = bx.bind(this, tv2);
-      PFeatureSkel.ListCastResult flcr = tv.features.castFreeVarConcrete(bx);
-      bx = flcr.bindings;
-      tv2.features = flcr.casted;  // replace
-      cr = PTypeSkel.CastResult.create(tv2, bx);
+      PFeatureSkel.ListCastResult flcr = tv.features.tryEnsureConcrete(bx);
+      if (flcr != null) {
+        bx = flcr.bindings;
+        tv2.features = flcr.casted;  // replace
+        cr = PTypeSkel.CastResult.create(tv2, bx);
+      } else {
+        cr = null;
+      }
     } else {
       throw new RuntimeException("Unexpected category");
     }
@@ -367,8 +379,12 @@ public class PTypeVarSkel implements PTypeSkel {
     PTypeSkel.Bindings bx = bindings;
     PTypeSkel.CastResult cr;
     if (this.requiresConcrete && !tv.isConcrete()) {
-      cr = tv.castFreeVarConcrete(bx);
-      bx = this.accept(cr.casted, cr.bindings);  // retry
+      cr = tv.tryEnsureConcrete(bx);
+      if (cr != null) {
+        bx = this.accept(cr.casted, cr.bindings);  // retry
+      } else {
+        bx = null;
+      }
     } else if (tv.requiresConcrete && !this.isConcrete()) {
       bx = null;  // failed
     } else if (this.features == null && tv.features == null) {
@@ -487,11 +503,19 @@ public class PTypeVarSkel implements PTypeSkel {
     PTypeSkel.CastResult cr;
     PTypeSkel.Bindings bx = bindings;
     if (this.requiresConcrete && !tv.isConcrete()) {
-      cr = tv.castFreeVarConcrete(bx);
-      bx = this.accept(cr.casted, cr.bindings);  // retry
+      cr = tv.tryEnsureConcrete(bx);
+      if (cr != null) {
+        bx = this.accept(cr.casted, cr.bindings);  // retry
+      } else {
+        bx = null;  // failed
+      }
     } else if (tv.requiresConcrete && !this.isConcrete()) {
-      cr = this.castFreeVarConcrete(bx);
-      bx = cr.casted.accept(tv, cr.bindings);  // retry
+      cr = this.tryEnsureConcrete(bx);
+      if (cr != null) {
+        bx = cr.casted.accept(tv, cr.bindings);  // retry
+      } else {
+        bx = null;  // failed
+      }
     } else if (this.features == null && tv.features == null) {
       bx = bx.bind(this, tv);  // done
     } else if (this.features != null && tv.features == null) {
@@ -516,8 +540,12 @@ public class PTypeVarSkel implements PTypeSkel {
     PTypeSkel.CastResult cr;
     PTypeSkel.Bindings bx = bindings;
     if (this.requiresConcrete && !tv.isConcrete()) {
-      cr = tv.castFreeVarConcrete(bx);
-      bx = this.accept(cr.casted, cr.bindings);  // retry
+      cr = tv.tryEnsureConcrete(bx);
+      if (cr != null) {
+        bx = this.accept(cr.casted, cr.bindings);  // retry
+      } else {
+        bx = null;  // failed
+      }
     } else if (this.features == null) {
       cr = this.castToVar(this.requiresConcrete, tv.features, bx);
       bx = cr.casted.accept(tv, cr.bindings);  // retry
@@ -686,8 +714,12 @@ public class PTypeVarSkel implements PTypeSkel {
     PTypeSkel.Bindings bx = bindings;
     PTypeSkel.CastResult cr;
     if (this.requiresConcrete && !tv.isConcrete()) {
-      cr = tv.castFreeVarConcrete(bx);
-      bx = this.require(cr.casted, cr.bindings);  // retry
+      cr = tv.tryEnsureConcrete(bx);
+      if (cr != null) {
+        bx = this.require(cr.casted, cr.bindings);  // retry
+      } else {
+        bx = null;  // failed
+      }
     } else if (tv.requiresConcrete && !this.isConcrete()) {
       bx = null;  // failed
     } else if (this.features == null && tv.features == null) {
@@ -780,13 +812,16 @@ public class PTypeVarSkel implements PTypeSkel {
     PTypeSkel.Bindings bx = bindings;
     PTypeSkel.CastResult cr;
     if (this.requiresConcrete && !tv.isConcrete()) {
-      cr = tv.castFreeVarConcrete(bx);
-      bx = this.require(cr.casted, cr.bindings);  // retry
+      cr = tv.tryEnsureConcrete(bx);
+      if (cr != null) {
+        bx = this.require(cr.casted, cr.bindings);  // retry
+      } else {
+        bx = null;  // failed
+      }
     } else if (tv.requiresConcrete && !this.isConcrete()) {
       bx = null;  // failed
     } else if (this.features == null && tv.features == null) {
       ;  // done
-      // bx = bx.bind(this, tv);  // done
     } else if (this.features != null && tv.features == null) {
       bx = null;  // failed
     } else if (this.features == null && tv.features != null) {
@@ -794,7 +829,6 @@ public class PTypeVarSkel implements PTypeSkel {
     } else if (tv.features.includesVar(this.varSlot, bx)) {
       bx = null;  // failed
     } else {
-      // bx = bx.bind(this, tv);
       bx = this.features.requireList(tv.features, bx);
     }
     return bx;

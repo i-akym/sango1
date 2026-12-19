@@ -47,7 +47,7 @@ public interface PTypeSkel {
 
   PTypeSkel resolveBindings(Bindings bindings);
 
-  CastResult castFreeVarConcrete(Bindings bindings);
+  CastResult tryEnsureConcrete(Bindings bindings);  // returns null if failed (when inconcrete given var)
 
   PTypeSkel instanciate(InstanciationContext context);
 

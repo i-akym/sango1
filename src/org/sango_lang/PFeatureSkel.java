@@ -169,16 +169,26 @@ public class PFeatureSkel {
     return create(this.theCompiler, this.srcInfo, this.fnameKey, ps);
   }
 
-  CastResult castFreeVarConcrete(PTypeSkel.Bindings bindings) {
+  CastResult tryEnsureConcrete(PTypeSkel.Bindings bindings) {
     PTypeSkel.Bindings bx = bindings;
     PTypeSkel[] ps = new PTypeSkel[this.params.length];
-    for (int i = 0; i < this.params.length; i++) {
-      PTypeSkel.CastResult cr = this.params[i].castFreeVarConcrete(bx);
-      bx = cr.bindings;
-      ps[i] = cr.casted;
+    for (int i = 0; bx != null && i < this.params.length; i++) {
+      PTypeSkel.CastResult cr = this.params[i].tryEnsureConcrete(bx);
+      if (cr != null) {
+        bx = cr.bindings;
+        ps[i] = cr.casted;
+      } else {
+        bx = null;
+      }
     }
-    PFeatureSkel f = create(this.theCompiler, this.srcInfo, this.fnameKey, ps);
-    return CastResult.create(f, bx);
+    CastResult fcr;
+    if (bx != null) {
+      PFeatureSkel f = create(this.theCompiler, this.srcInfo, this.fnameKey, ps);
+      fcr = CastResult.create(f, bx);
+    } else {
+      fcr = null;
+    }
+    return fcr;
   }
 
   PFeatureSkel instanciate(PTypeSkel.InstanciationContext context) {
@@ -415,16 +425,26 @@ public class PFeatureSkel {
       return create(this.srcInfo, fs);
     }
 
-    ListCastResult castFreeVarConcrete(PTypeSkel.Bindings bindings) {
+    ListCastResult tryEnsureConcrete(PTypeSkel.Bindings bindings) {
       PTypeSkel.Bindings bx = bindings;
       PFeatureSkel[] fs = new PFeatureSkel[this.features.length];
-      for (int i = 0; i < this.features.length; i++) {
-        CastResult cr = this.features[i].castFreeVarConcrete(bx);
-        bx = cr.bindings;
-        fs[i] = cr.casted;
+      for (int i = 0; bx != null && i < this.features.length; i++) {
+        CastResult cr = this.features[i].tryEnsureConcrete(bx);
+        if (cr != null) {
+          bx = cr.bindings;
+          fs[i] = cr.casted;
+        } else {
+          bx = null;
+        }
       }
-      List L = create(this.srcInfo, fs);
-      return ListCastResult.create(L, bx);
+      ListCastResult flcr;
+      if (bx != null) {
+        List L = create(this.srcInfo, fs);
+        flcr = ListCastResult.create(L, bx);
+      } else {
+        flcr = null;
+      }
+      return flcr;
     }
 
     List instanciate(PTypeSkel.InstanciationContext context) {
