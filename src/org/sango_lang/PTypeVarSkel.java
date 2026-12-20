@@ -201,28 +201,18 @@ public class PTypeVarSkel implements PTypeSkel {
   public PTypeSkel instanciate(PTypeSkel.InstanciationContext context) {
     PTypeSkel t;
     if (this.varSlot == null) {
-      PTypeVarSkel v = new PTypeVarSkel();
-      v.srcInfo = this.srcInfo;
-      v.varSlot = null;
-      v.name = this.name /* + "." + v.varSlot.id */ ;
-      v.requiresConcrete = this.requiresConcrete;
-      v.features = (this.features != null)? this.features.instanciate(context): null;
-      t = v;
+      t = create(this.theCompiler, this.srcInfo, this.name, null, this.requiresConcrete,
+        (this.features != null)? this.features.instanciate(context): null);
     } else if (context.isGivenTVar(this)) {
       t = this;
     } else if (context.isBound(this)) {
       t = context.lookup(this);  // created before
     } else {  // create new var for free
-      PTypeVarSkel v = new PTypeVarSkel();
-      v.srcInfo = this.srcInfo;
-      v.varSlot = PTypeVarSlot.create();
-      v.name = this.name /* + "." + v.varSlot.id */ ;
-      v.requiresConcrete = this.requiresConcrete;
-      v.features = (this.features != null)? this.features.instanciate(context): null;
+      PTypeVarSkel v = create(this.theCompiler, this.srcInfo, this.name, PTypeVarSlot.create(), this.requiresConcrete,
+        (this.features != null)? this.features.instanciate(context): null);
       context.bind(this, v);
       t = v;
     }
-// /* DEBUG */ System.out.print("INSTANCIATE ! "); System.out.print(this); System.out.print(" => "); System.out.println(t);
     return t;
   }
 
