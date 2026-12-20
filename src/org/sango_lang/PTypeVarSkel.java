@@ -280,7 +280,15 @@ public class PTypeVarSkel implements PTypeSkel {
 
   PTypeSkel.Bindings accept1AnonymGiven(PTypeVarSkel tv, PTypeSkel.Bindings bindings) throws CompileException {
     PTypeSkel.Bindings bx = bindings;
-    if (tv.features == null) {
+    PTypeSkel.CastResult cr;
+    if (tv.requiresConcrete && !this.isConcrete()) {
+      cr = this.tryEnsureConcrete(bx);
+      if (cr != null) {
+        bx = cr.casted.accept(tv, cr.bindings);  // retry
+      } else {
+        bx = null;  // failed
+      }
+    } else if (tv.features == null) {
       bx = null;  // failed
     } else {
       bx = this.features.acceptList(tv.features, bx);
@@ -305,15 +313,7 @@ public class PTypeVarSkel implements PTypeSkel {
       PTypeVarSkel tva = tv.asAnonym();
       bx = this.accept(tva, bx);  // retry
     }
-     return bx;
-
-    // if (tv.features == null) {
-      // ;  // ok
-    // } else {
-      // PTypeVarSkel tva = tv.asAnonym();
-      // // bx = this.accept(tva, bx);  // retry
-    // }
-    // return bx;
+    return bx;
   }
 
   PTypeSkel.Bindings accept1AnonymAnonym(PTypeVarSkel tv, PTypeSkel.Bindings bindings) throws CompileException {
