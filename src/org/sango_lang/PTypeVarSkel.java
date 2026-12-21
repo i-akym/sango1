@@ -621,12 +621,7 @@ public class PTypeVarSkel implements PTypeSkel {
     PTypeSkel.Bindings bx = bindings;
     PTypeSkel.CastResult cr;
     if (tv.requiresConcrete && !this.isConcrete()) {
-      cr = this.tryEnsureConcrete(bx);
-      if (cr != null) {
-        bx = cr.casted.accept(tv, cr.bindings);  // retry
-      } else {
-        bx = null;  // failed
-      }
+      bx = null;  // failed
     } else if (tv.features == null) {
       bx = null;  // failed
     } else {
