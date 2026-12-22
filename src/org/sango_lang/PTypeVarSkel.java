@@ -620,7 +620,7 @@ public class PTypeVarSkel implements PTypeSkel {
   PTypeSkel.Bindings require1AnonymGiven(PTypeVarSkel tv, PTypeSkel.Bindings bindings) throws CompileException {
     PTypeSkel.Bindings bx = bindings;
     PTypeSkel.CastResult cr;
-    if (tv.requiresConcrete && !this.isConcrete()) {
+    if (tv.requiresConcrete) {
       bx = null;  // failed
     } else if (tv.features == null) {
       bx = null;  // failed
