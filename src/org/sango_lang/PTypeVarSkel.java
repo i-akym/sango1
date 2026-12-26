@@ -52,9 +52,12 @@ public class PTypeVarSkel implements PTypeSkel {
     return var;
   }
 
-  PTypeVarSkel asAnonym() {
-    if (this.varSlot == null) { throw new RuntimeException("Unexpected " + this); }
-    return create(this.theCompiler, this.srcInfo, this.name, null, false, this.features);
+  PTypeVarSkel asNamed() {
+    if (this.varSlot != null) { throw new RuntimeException("Unexpected " + this); }
+    PTypeVarSlot s = PTypeVarSlot.create();
+    String n = this.name + ":" + s.toString();
+    PTypeVarSkel v = create(this.theCompiler, this.srcInfo, n, s, this.requiresConcrete, this.features);
+    return v;
   }
 
   PTypeSkel.CastResult castToVar(boolean newRequiresConcrete, PFeatureSkel.List newFeatures, PTypeSkel.Bindings bindings) {
@@ -241,75 +244,7 @@ public class PTypeVarSkel implements PTypeSkel {
   }
 
   PTypeSkel.Bindings accept1Anonym(PTypeSkel type, PTypeSkel.Bindings bindings) throws CompileException {
-    PTypeSkel.Bindings bx = bindings;
-    int cat = type.getCat();
-    if (cat == PTypeSkel.CAT_BOTTOM) {
-      bx = null;
-    } else if (cat == PTypeSkel.CAT_SOME) {
-      PTypeRefSkel tr = (PTypeRefSkel)type;
-      bx = this.accept1AnonymSome(tr, bx);
-    } else if (cat == PTypeSkel.CAT_VAR) {
-      PTypeVarSkel tv = (PTypeVarSkel)type;
-      if (bx.isGivenTVar(tv)) {
-        bx = this.accept1AnonymGiven(tv, bx);
-      } else {
-        bx = this.accept1AnonymFree(tv, bx);
-      }
-    } else {
-      PTypeVarSkel tv = (PTypeVarSkel)type;
-      bx = this.accept1AnonymAnonym(tv, bx);
-    }
-    return bx;
-  }
-
-  PTypeSkel.Bindings accept1AnonymSome(PTypeRefSkel tr, PTypeSkel.Bindings bindings) throws CompileException {
-    PTypeSkel.Bindings bx = bindings;
-    bx = this.features.acceptObj(tr, bx);
-    return bx;
-  }
-
-  PTypeSkel.Bindings accept1AnonymGiven(PTypeVarSkel tv, PTypeSkel.Bindings bindings) throws CompileException {
-    PTypeSkel.Bindings bx = bindings;
-    PTypeSkel.CastResult cr;
-    if (tv.requiresConcrete && !this.isConcrete()) {
-      cr = this.tryEnsureConcrete(bx);
-      if (cr != null) {
-        bx = cr.casted.accept(tv, cr.bindings);  // retry
-      } else {
-        bx = null;  // failed
-      }
-    } else if (tv.features == null) {
-      bx = null;  // failed
-    } else {
-      bx = this.features.acceptList(tv.features, bx);
-    }
-    return bx;
-  }
-
-  PTypeSkel.Bindings accept1AnonymFree(PTypeVarSkel tv, PTypeSkel.Bindings bindings) throws CompileException {
-    PTypeSkel.Bindings bx = bindings;
-    PTypeSkel.CastResult cr;
-    if (tv.requiresConcrete && !this.isConcrete()) {
-      cr = this.tryEnsureConcrete(bx);
-      if (cr != null) {
-        bx = cr.casted.accept(tv, cr.bindings);  // retry
-      } else {
-        bx = null;  // failed
-      }
-    } else if (tv.features == null) {
-      cr = tv.castToVar(tv.requiresConcrete, this.features, bx);
-      bx = this.accept(cr.casted, cr.bindings);  // retry
-    } else {
-      PTypeVarSkel tva = tv.asAnonym();
-      bx = this.accept(tva, bx);  // retry
-    }
-    return bx;
-  }
-
-  PTypeSkel.Bindings accept1AnonymAnonym(PTypeVarSkel tv, PTypeSkel.Bindings bindings) throws CompileException {
-    PTypeSkel.Bindings bx = bindings;
-    bx = this.features.acceptList(tv.features, bx);
-    return bx;
+    return this.asNamed().accept(type, bindings);  // retry
   }
 
   PTypeSkel.Bindings accept1Given(PTypeSkel type, PTypeSkel.Bindings bindings) throws CompileException {
@@ -410,9 +345,8 @@ public class PTypeVarSkel implements PTypeSkel {
 /* DEBUG */ if (PTypeGraph.DEBUG > 1) {
   System.out.print("PTypeVarSkel#accept1GivenAnonym "); System.out.print(this); System.out.print(" "); System.out.print(tv); System.out.print(" "); System.out.println(bindings);
 }
-    PTypeSkel.Bindings bx = bindings;
-    bx = null;
-    return bx;
+
+    return this.accept(tv.asNamed(), bindings);  // retry
   }
 
   PTypeSkel.Bindings accept1Free(PTypeSkel type, PTypeSkel.Bindings bindings) throws CompileException {
@@ -541,25 +475,7 @@ public class PTypeVarSkel implements PTypeSkel {
 /* DEBUG */ if (PTypeGraph.DEBUG > 1) {
   System.out.print("PTypeVarSkel#accept1FreeAnonym "); System.out.print(this); System.out.print(" "); System.out.print(tv); System.out.print(" "); System.out.println(bindings);
 }
-    PTypeSkel.Bindings bx = bindings;
-    PTypeSkel.CastResult cr;
-    if (this.requiresConcrete && !tv.isConcrete()) {
-      cr = tv.tryEnsureConcrete(bx);
-      if (cr != null) {
-        bx = this.accept(cr.casted, cr.bindings);  // retry
-      } else {
-        bx = null;  // failed
-      }
-    } else if (this.features == null) {
-      cr = this.castToVar(this.requiresConcrete, tv.features, bx);
-      bx = cr.casted.accept(tv, cr.bindings);  // retry
-    } else if (tv.features.includesVar(this.varSlot, bx)) {
-      bx = null;  // failed
-    } else {
-      PTypeVarSkel a = this.asAnonym();
-      bx = a.accept(tv, bx);  // retry
-    }
-    return bx;
+    return this.accept(tv.asNamed(), bindings);  // retry
   }
 
   public PTypeSkel.Bindings require(PTypeSkel type, PTypeSkel.Bindings bindings) throws CompileException {
@@ -590,6 +506,7 @@ public class PTypeVarSkel implements PTypeSkel {
 /* DEBUG */ if (PTypeGraph.DEBUG > 1) {
   System.out.print("PTypeVarSkel#require1Anonym "); System.out.print(this); System.out.print(" "); System.out.print(type); System.out.print(" "); System.out.println(bindings);
 }
+
     PTypeSkel.Bindings bx = bindings;
     int cat = type.getCat();
     if (cat == PTypeSkel.CAT_BOTTOM) {
@@ -635,8 +552,7 @@ public class PTypeVarSkel implements PTypeSkel {
     if (tv.features == null) {
       bx = null;  // failed
     } else {
-      PTypeVarSkel tva = tv.asAnonym();
-      bx = this.require(tva, bx);  // retry
+      bx = this.features.requireList(tv.features, bx);  // retry
     }
     return bx;
   }
@@ -839,24 +755,7 @@ public class PTypeVarSkel implements PTypeSkel {
   }
 
   PTypeSkel.Bindings require1FreeAnonym(PTypeVarSkel tv, PTypeSkel.Bindings bindings) throws CompileException {
-    PTypeSkel.Bindings bx = bindings;
-    PTypeVarSkel.CastResult cr;
-    if (this.features == null) {
-      cr = tv.castToVar(this.requiresConcrete | tv.requiresConcrete, tv.features, bx);
-      bx = cr.bindings;
-      bx = bx.bind(this, cr.casted);
-    } else if (tv.features == null) {
-      cr = tv.castToVar(this.requiresConcrete | tv.requiresConcrete, this.features, bx);
-      bx = cr.bindings;
-      bx = bx.bind(this, cr.casted);
-    } else if ((bx = this.features.acceptList(tv.features, bx)) != null) {
-      cr = tv.castToVar(this.requiresConcrete | tv.requiresConcrete, this.features, bx);
-      bx = cr.bindings;
-      bx = bx.bind(this, cr.casted);
-    } else {
-      bx = null;
-    }
-    return bx;
+    return this.require(tv.asNamed(), bindings);  // retry
   }
 
   public boolean includesVar(PTypeVarSlot varSlot, PTypeSkel.Bindings bindings) {
