@@ -684,7 +684,7 @@ public class PTypeVarSkel implements PTypeSkel {
   System.out.print("PTypeVarSkel#require1Free D "); System.out.print(this); System.out.print(" "); System.out.print(type); System.out.print(" "); System.out.println(bx);
 }
       bx = this.require1FreeVar((PTypeVarSkel)type, bx);
-    } else if (cat == PTypeSkel.CAT_VAR) {
+    } else if (cat == PTypeSkel.CAT_ANVAR) {
       bx = this.require1FreeAnonym((PTypeVarSkel)type, bx);
     } else {
       throw new RuntimeException("Unexpected category");
