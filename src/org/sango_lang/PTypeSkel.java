@@ -45,17 +45,17 @@ public interface PTypeSkel {
 
   PTypeSkel normalize() throws CompileException;
 
+  boolean includesVar(PTypeVarSlot varSlot, Bindings bindings);
+
   PTypeSkel resolveBindings(Bindings bindings);
 
-  CastResult tryEnsureConcrete(Bindings bindings);  // returns null if failed (when inconcrete given var)
-
   PTypeSkel instanciate(InstanciationContext context);
+
+  CastResult tryEnsureConcrete(Bindings bindings);  // returns null if failed (when inconcrete given var)
 
   Bindings accept(PTypeSkel type, Bindings bindings) throws CompileException ;
 
   Bindings require(PTypeSkel type, Bindings bindings) throws CompileException ;
-
-  boolean includesVar(PTypeVarSlot varSlot, Bindings bindings);
 
   PTypeSkel join(PTypeSkel type, List<PTypeVarSlot> givenTVarList) throws CompileException;
     // foward to following method internally
