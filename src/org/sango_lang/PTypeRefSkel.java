@@ -182,11 +182,29 @@ public class PTypeRefSkel implements PTypeSkel {
     return n;
   }
 
+  public boolean includesVar(PTypeVarSlot varSlot, PTypeSkel.Bindings bindings) {
+    boolean b = false;
+    for (int i = 0; !b && i < this.params.length; i++) {
+      b = this.params[i].includesVar(varSlot, bindings);
+    }
+    return b;
+  }
+
   public PTypeRefSkel resolveBindings(PTypeSkel.Bindings bindings) {
     PTypeRefSkel tr;
     PTypeSkel[] ps = new PTypeSkel[this.params.length];
     for (int i = 0; i < ps.length; i++) {
       ps[i] = this.params[i].resolveBindings(bindings);
+    }
+    return create(this.theCompiler, this.srcInfo, this.tconKey, ps);
+  }
+
+  public PTypeSkel instanciate(PTypeSkel.InstanciationContext context) {
+// /* DEBUG */ System.out.print("INSTANCIATE R "); System.out.print(this); System.out.print(" "); System.out.print(context.applBindings); System.out.print(" "); System.out.println(context.bindingDict);
+    PTypeRefSkel tr;
+    PTypeSkel[] ps = new PTypeSkel[this.params.length];
+    for (int i = 0; i < ps.length; i++) {
+      ps[i] = this.params[i].instanciate(context);
     }
     return create(this.theCompiler, this.srcInfo, this.tconKey, ps);
   }
@@ -211,16 +229,6 @@ public class PTypeRefSkel implements PTypeSkel {
       cr = null;
     }
     return cr;
-  }
-
-  public PTypeSkel instanciate(PTypeSkel.InstanciationContext context) {
-// /* DEBUG */ System.out.print("INSTANCIATE R "); System.out.print(this); System.out.print(" "); System.out.print(context.applBindings); System.out.print(" "); System.out.println(context.bindingDict);
-    PTypeRefSkel tr;
-    PTypeSkel[] ps = new PTypeSkel[this.params.length];
-    for (int i = 0; i < ps.length; i++) {
-      ps[i] = this.params[i].instanciate(context);
-    }
-    return create(this.theCompiler, this.srcInfo, this.tconKey, ps);
   }
 
   public PTypeSkel.Bindings accept(PTypeSkel type, PTypeSkel.Bindings bindings) throws CompileException {
@@ -498,14 +506,6 @@ public class PTypeRefSkel implements PTypeSkel {
       // bx = this.require(o, bx);
     }
     return bx;
-  }
-
-  public boolean includesVar(PTypeVarSlot varSlot, PTypeSkel.Bindings bindings) {
-    boolean b = false;
-    for (int i = 0; !b && i < this.params.length; i++) {
-      b = this.params[i].includesVar(varSlot, bindings);
-    }
-    return b;
   }
 
   public PTypeSkel join(PTypeSkel type, List<PTypeVarSlot> givenTVarList)  throws CompileException{
