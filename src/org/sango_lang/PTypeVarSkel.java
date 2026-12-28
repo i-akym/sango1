@@ -435,17 +435,28 @@ public class PTypeVarSkel implements PTypeSkel {
   System.out.print("PTypeVarSkel#accept1FreeGiven "); System.out.print(this); System.out.print(" "); System.out.print(tv); System.out.print(" "); System.out.println(bindings);
 }
     PTypeSkel.Bindings bx = bindings;
-    bx = bx.bind(this, tv);
-    if (this.features == null || (bx = this.features.acceptList(tv.features, bx)) != null) {
-/* DEBUG */ if (PTypeGraph.DEBUG > 1) {
-  System.out.print("PTypeVarSkel#accept1FreeGiven A "); System.out.print(this); System.out.print(" "); System.out.print(tv); System.out.print(" "); System.out.println(bx);
-}
-      ;  // ok
+    PTypeSkel.CastResult cr;
+    if (this.requiresConcrete && !tv.isConcrete()) {
+      bx = null;  // failed
+    } else if (tv.requiresConcrete && !this.isConcrete()) {
+      cr = this.tryEnsureConcrete(bx);
+      if (cr != null) {
+        bx = cr.casted.accept(tv, cr.bindings);  // retry
+      } else {
+        bx = null;  // failed
+      }
+    } else if (this.features == null && tv.features == null) {
+      bx = bx.bind(this, tv);  // done
+    } else if (this.features != null && tv.features == null) {
+      bx = null;  // failed
+    } else if (this.features == null && tv.features != null) {
+      cr = this.castToVar(this.requiresConcrete, tv.features, bx);
+      bx = cr.casted.accept(tv, cr.bindings);  // retry
+    } else if (tv.features.includesVar(this.varSlot, bx)) {
+      bx = null;  // failed
     } else {
-/* DEBUG */ if (PTypeGraph.DEBUG > 1) {
-  System.out.print("PTypeVarSkel#accept1FreeGiven B "); System.out.print(this); System.out.print(" "); System.out.print(tv); System.out.print(" "); System.out.println(bx);
-}
-      bx = null;
+      bx = bx.bind(this, tv);
+      bx = this.features.acceptList(tv.features, bx);
     }
     return bx;
   }
