@@ -906,7 +906,6 @@ if (PTypeGraph.DEBUG > 1) {
     } else if (this.features != null && (bx = this.features.acceptObj(tr, bx)) == null) {
       jr = null;
     } else {
-      // PTypeSkel.Bindings b = bindings.copy();
       bx = bx.bind(this, tr);
       jr = PTypeSkel.JoinResult.create(tr, bx);
     }
@@ -918,31 +917,40 @@ if (PTypeGraph.DEBUG > 1) {
     PTypeSkel.CastResult cr;
     PTypeSkel.JoinResult jr;
     PFeatureSkel.JoinResult fjr;
-    if (this.features == null && tv.features == null) {
-      cr = this.castToVar(this.requiresConcrete | tv.requiresConcrete, null, bx);
-      bx = cr.bindings;
-      bx = bx.bind(tv, cr.casted);
-      jr = PTypeSkel.JoinResult.create(cr.casted, bx);
-    } else if (this.features == null && tv.features != null) {
-      cr = this.castToVar(this.requiresConcrete | tv.requiresConcrete, tv.features, bx);
-      bx = cr.bindings;
-      bx = bx.bind(tv, cr.casted);
-      jr = PTypeSkel.JoinResult.create(cr.casted, bx);
-    } else if (this.features != null && tv.features == null) {
-      cr = this.castToVar(this.requiresConcrete | tv.requiresConcrete, this.features, bx);
-      bx = cr.bindings;
-      bx = bx.bind(tv, cr.casted);
-      jr = PTypeSkel.JoinResult.create(cr.casted, bx);
-    } else {
-      cr = this.castToVar(this.requiresConcrete | tv.requiresConcrete, null /* dummy */, bx);
-      bx = cr.bindings;
-      bx = bx.bind(tv, cr.casted);
-      if ((fjr = this.features.joinList(tv.features, bindings)) != null) {
-        bx = fjr.bindings;
-        ((PTypeVarSkel)cr.casted).features = fjr.pack();
-        jr = PTypeSkel.JoinResult.create(cr.casted, bx);
+    if (this.requiresConcrete && !tv.isConcrete()) {
+      cr = tv.tryEnsureConcrete(bx);
+      if (cr != null) {
+        jr = this.join2(cr.casted, cr.bindings);  // retry
       } else {
-        jr = null;
+        jr = null;  // failed
+      }
+    } else if (tv.requiresConcrete && !this.isConcrete()) {
+      cr = this.tryEnsureConcrete(bx);
+      if (cr != null) {
+        jr = cr.casted.join2(tv, cr.bindings);  // retry
+      } else {
+        jr = null;  // failed
+      }
+    } else if (this.features == null && tv.features == null) {
+      bx = bx.bind(this, tv);  // done
+      jr = PTypeSkel.JoinResult.create(tv, bx);
+    } else if (this.features != null && tv.features == null) {
+      cr = tv.castToVar(tv.requiresConcrete, this.features, bx);
+      jr = this.join2(cr.casted, cr.bindings);  // retry
+    } else if (this.features == null && tv.features != null) {
+      cr = this.castToVar(this.requiresConcrete, tv.features, bx);
+      jr = cr.casted.join2(tv, cr.bindings);  // retry
+    } else if (tv.features.includesVar(this.varSlot, bx)) {
+      jr = null;  // failed
+    } else {
+      cr = this.castToVar(this.requiresConcrete, null /* dummy */, bx);
+      bx = cr.bindings;
+      fjr = this.features.joinList(tv.features, bx);
+      if (fjr != null) {
+        ((PTypeVarSkel)cr.casted).features = fjr.pack();
+        jr = PTypeSkel.JoinResult.create(cr.casted, fjr.bindings);
+      } else {
+        jr = null;  // failed
       }
     }
     return jr;
