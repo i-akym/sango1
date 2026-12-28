@@ -850,7 +850,7 @@ if (PTypeGraph.DEBUG > 1) {
     return jr;
   }
 
-  PTypeSkel.JoinResult join3GivenVar(PTypeVarSkel tv, PTypeSkel.Bindings bindings) {
+  PTypeSkel.JoinResult join3GivenVar(PTypeVarSkel tv, PTypeSkel.Bindings bindings) throws CompileException {
     PTypeSkel.JoinResult jr;
     if (this.varSlot == tv.varSlot) {
       jr = PTypeSkel.JoinResult.create(this, bindings);
@@ -862,7 +862,7 @@ if (PTypeGraph.DEBUG > 1) {
     return jr;
   }
 
-  PTypeSkel.JoinResult join3GivenFree(PTypeVarSkel tv, PTypeSkel.Bindings bindings) {
+  PTypeSkel.JoinResult join3GivenFree(PTypeVarSkel tv, PTypeSkel.Bindings bindings) throws CompileException {
     PTypeSkel.JoinResult jr;
     jr = tv.join3FreeGiven(this, bindings);  // swap and forward
     return jr;
@@ -900,12 +900,42 @@ if (PTypeGraph.DEBUG > 1) {
     return jr;
   }
 
-  PTypeSkel.JoinResult join3FreeGiven(PTypeVarSkel tv, PTypeSkel.Bindings bindings) {
+  PTypeSkel.JoinResult join3FreeGiven(PTypeVarSkel tv, PTypeSkel.Bindings bindings) throws CompileException {
     // this.varSlot != tv.varSlot
     PTypeSkel.Bindings bx = bindings;
+    PTypeSkel.CastResult cr;
+    PFeatureSkel.JoinResult fjr;
     PTypeSkel.JoinResult jr;
-    bx = bx.bind(this, tv);
-    jr = PTypeSkel.JoinResult.create(this, bx);
+    if (this.requiresConcrete && !tv.isConcrete()) {
+      jr = null;  // failed
+    } else if (tv.requiresConcrete && !this.isConcrete()) {
+      cr = this.tryEnsureConcrete(bx);
+      if (cr != null) {
+        jr = cr.casted.join2(tv, cr.bindings);  // retry
+      } else {
+        jr = null;  // failed
+      }
+    } else if (this.features == null && tv.features == null) {
+      bx = bx.bind(this, tv);  // done
+      jr = PTypeSkel.JoinResult.create(tv, bx);
+    } else if (this.features != null && tv.features == null) {
+      jr = null;  // failed
+    } else if (this.features == null && tv.features != null) {
+      cr = this.castToVar(this.requiresConcrete, tv.features, bx);
+      jr = cr.casted.join2(tv, cr.bindings);  // retry
+    } else if (tv.features.includesVar(this.varSlot, bx)) {
+      jr = null;  // failed
+    } else {
+      cr = this.castToVar(this.requiresConcrete, null /* dummy */, bx);
+      bx = cr.bindings;
+      fjr = this.features.joinList(tv.features, bx);
+      if (fjr != null) {
+        ((PTypeVarSkel)cr.casted).features = fjr.pack();
+        jr = PTypeSkel.JoinResult.create(cr.casted, fjr.bindings);
+      } else {
+        jr = null;  // failed
+      }
+    }
     return jr;
   }
 
