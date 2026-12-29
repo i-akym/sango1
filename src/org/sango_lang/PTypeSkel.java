@@ -136,7 +136,6 @@ public interface PTypeSkel {
 
   static public class Bindings {
     Map<PTypeVarSlot, PTypeSkel> bindingDict;
-    List<PTypeVarSkel> concreteVarList;
     List<PTypeVarSlot> givenTVarList;
 
     private Bindings() {}
@@ -148,7 +147,6 @@ public interface PTypeSkel {
     static Bindings create(List<PTypeVarSlot> givenTVarList) {
       Bindings b = new Bindings();
       b.bindingDict = new HashMap<PTypeVarSlot, PTypeSkel>();
-      b.concreteVarList = new ArrayList<PTypeVarSkel>();
       b.givenTVarList = givenTVarList;
       return b;
     }
@@ -157,8 +155,6 @@ public interface PTypeSkel {
       Bindings b = new Bindings();
       b.bindingDict = new HashMap<PTypeVarSlot, PTypeSkel>();
       b.bindingDict.putAll(this.bindingDict);
-      b.concreteVarList = new ArrayList<PTypeVarSkel>();
-      b.concreteVarList.addAll(this.concreteVarList);
       b.givenTVarList = new ArrayList<PTypeVarSlot>();
       b.givenTVarList.addAll(this.givenTVarList);
       return b;
@@ -166,7 +162,6 @@ public interface PTypeSkel {
 
     public String toString() {
       return this.bindingDict.toString()
-        + " C" + this.concreteVarList.toString()
         + " G" + this.givenTVarList.toString();
     }
 
@@ -186,9 +181,6 @@ public interface PTypeSkel {
       }
       Bindings b = this.copy();
       b.bindingDict.put(var.varSlot, typeSkel);
-      if (var.requiresConcrete) {
-        b.addConcreteVar(var);
-      }
       return b;
     }
 
@@ -212,23 +204,6 @@ public interface PTypeSkel {
         }
       }
       return r;
-    }
-
-    private void addConcreteVar(PTypeVarSkel var) {
-      if (!this.concreteVarList.contains(var)) {
-        this.concreteVarList.add(var);
-      }
-    }
-
-    PTypeVarSkel getAnyInconcreteVar() {
-      PTypeVarSkel iv = null;
-      for (int i = 0; iv == null && i < this.concreteVarList.size(); i++) {
-        PTypeVarSkel v = this.concreteVarList.get(i);
-        if (!v.resolveBindings(this).isConcrete()) {
-          iv = v;
-        }
-      }
-      return iv;
     }
 
     boolean isGivenTVar(PTypeVarSkel var) {

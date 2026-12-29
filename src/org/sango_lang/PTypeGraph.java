@@ -617,16 +617,6 @@ class PTypeGraph {
         }
       }
       this.bindings = bx;
-      PTypeVarSkel iv;
-      if ((iv = this.bindings.getAnyInconcreteVar()) != null) {
-        emsg = new StringBuffer();
-        emsg.append("Inconcrete type parameter specified for ");
-        emsg.append(PTypeSkel.Repr.topLevelRepr(iv));
-        emsg.append(" at ");
-        emsg.append(this.exprObj.getSrcInfo());
-        emsg.append(".");
-        throw new CompileException(emsg.toString());
-      }
       PTypeSkel.InstanciationContext ic = PTypeSkel.InstanciationContext.create(this.bindings);
       return ctr.params[ctr.params.length - 1].resolveBindings(this.bindings).instanciate(ic);
     }
