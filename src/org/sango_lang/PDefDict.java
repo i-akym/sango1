@@ -682,10 +682,7 @@ class PDefDict {
     for (int i = 0; bx != null && i < pts.length; i++) {
       bx = pts[i].accept( paramTypes[i], bx);
     }
-    // if (bx != null) {
-      // b = bindings.getAnyInconcreteVar() == null;
-    // }
-   return (bx != null && bx.getAnyInconcreteVar() == null)? bx: null;
+   return bx;
   }
 
   void addReferredForeignTcon(Cstr referrer, IdKey tid) throws CompileException {

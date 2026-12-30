@@ -45,15 +45,17 @@ public interface PTypeSkel {
 
   PTypeSkel normalize() throws CompileException;
 
+  boolean includesVar(PTypeVarSlot varSlot, Bindings bindings);
+
   PTypeSkel resolveBindings(Bindings bindings);
 
   PTypeSkel instanciate(InstanciationContext context);
 
+  CastResult tryEnsureConcrete(Bindings bindings);  // returns null if failed (when inconcrete given var)
+
   Bindings accept(PTypeSkel type, Bindings bindings) throws CompileException ;
 
   Bindings require(PTypeSkel type, Bindings bindings) throws CompileException ;
-
-  boolean includesVar(PTypeVarSlot varSlot, Bindings bindings);
 
   PTypeSkel join(PTypeSkel type, List<PTypeVarSlot> givenTVarList) throws CompileException;
     // foward to following method internally
@@ -66,16 +68,74 @@ public interface PTypeSkel {
 
   PTypeSkel unalias(Bindings bindings) throws CompileException;
 
-  String checkFormat(boolean atRet);
+  String checkFormat(Pos pos);
     // returns reason when invalid
 
   void collectTconKeys(Set<PDefDict.IdKey> keys);
 
   Repr repr();
 
+  static class Pos {
+    Pos parent;
+    boolean atRet;
+    PTypeVarSlot featureVar;
+
+    private Pos() {}
+
+    private Pos copy() {
+      Pos p = new Pos();
+      p.atRet = this.atRet;
+      p.featureVar = this.featureVar;
+      return p;
+    }
+
+    static Pos create() {
+      Pos p = new Pos();
+      return p;
+    }
+
+    boolean isAtRet() { return this.atRet; }
+
+    Pos setAtRet(boolean b) {
+      Pos p;
+      if (b == this.atRet) {
+        p = this;
+      } else {
+        p = this.copy();
+        p.atRet = b;
+      }
+      return p;
+    }
+
+    boolean isUnderFeaturedVar(PTypeVarSlot v) {
+      boolean b;
+      if (v == null) {
+        b = false;
+      } else if (v == this.featureVar) {
+        b = true;
+      } else if (this.parent == null) {
+        b = false;
+      } else {
+        b = this.parent.isUnderFeaturedVar(v);
+      }
+      return b;
+    }
+
+    Pos enterFeaturedVar(PTypeVarSlot v) {
+      Pos p;
+      if (v == null) {
+        p = this;
+      } else {
+        p = this.copy();
+        p.parent = this;
+        p.featureVar = v;
+      }
+      return p;
+    }
+  }
+
   static public class Bindings {
     Map<PTypeVarSlot, PTypeSkel> bindingDict;
-    List<PTypeVarSkel> concreteVarList;
     List<PTypeVarSlot> givenTVarList;
 
     private Bindings() {}
@@ -87,7 +147,6 @@ public interface PTypeSkel {
     static Bindings create(List<PTypeVarSlot> givenTVarList) {
       Bindings b = new Bindings();
       b.bindingDict = new HashMap<PTypeVarSlot, PTypeSkel>();
-      b.concreteVarList = new ArrayList<PTypeVarSkel>();
       b.givenTVarList = givenTVarList;
       return b;
     }
@@ -96,8 +155,6 @@ public interface PTypeSkel {
       Bindings b = new Bindings();
       b.bindingDict = new HashMap<PTypeVarSlot, PTypeSkel>();
       b.bindingDict.putAll(this.bindingDict);
-      b.concreteVarList = new ArrayList<PTypeVarSkel>();
-      b.concreteVarList.addAll(this.concreteVarList);
       b.givenTVarList = new ArrayList<PTypeVarSlot>();
       b.givenTVarList.addAll(this.givenTVarList);
       return b;
@@ -105,7 +162,6 @@ public interface PTypeSkel {
 
     public String toString() {
       return this.bindingDict.toString()
-        + " C" + this.concreteVarList.toString()
         + " G" + this.givenTVarList.toString();
     }
 
@@ -125,9 +181,6 @@ public interface PTypeSkel {
       }
       Bindings b = this.copy();
       b.bindingDict.put(var.varSlot, typeSkel);
-      if (var.requiresConcrete) {
-        b.addConcreteVar(var);
-      }
       return b;
     }
 
@@ -151,23 +204,6 @@ public interface PTypeSkel {
         }
       }
       return r;
-    }
-
-    private void addConcreteVar(PTypeVarSkel var) {
-      if (!this.concreteVarList.contains(var)) {
-        this.concreteVarList.add(var);
-      }
-    }
-
-    PTypeVarSkel getAnyInconcreteVar() {
-      PTypeVarSkel iv = null;
-      for (int i = 0; iv == null && i < this.concreteVarList.size(); i++) {
-        PTypeVarSkel v = this.concreteVarList.get(i);
-        if (!v.resolveBindings(this).isConcrete()) {
-          iv = v;
-        }
-      }
-      return iv;
     }
 
     boolean isGivenTVar(PTypeVarSkel var) {

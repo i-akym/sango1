@@ -81,7 +81,7 @@ eval entity_fs @public -> <<*A box_h> ent.entity_fs> {
   undress_f: ^undress ent.entity_fs$
 } ;;
 
-eval <*A! box_h> *Box undress -> <ex.existence <<A box_h> ent.redress_f> tuple> {
+eval <*A box_h> *Box undress -> <ex.existence <<A box_h> ent.redress_f> tuple> {
   Box = *Ex *Slot box_h$,
   (| Ex, \ <ex.existence> *E -> <A box_h> { E Slot box_h$ } |)
 } ;;

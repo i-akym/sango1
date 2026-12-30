@@ -145,10 +145,10 @@ public class PFeatureSkel {
     return b;
   }
 
-  String checkFormat() {
+  String checkFormat(PTypeSkel.Pos pos) {
     String e = null;
     for (int i = 0; e == null && i < this.params.length; i++) {
-      e = this.params[i].checkFormat(false);
+      e = this.params[i].checkFormat(pos.setAtRet(false));
     }
     return e;
   }
@@ -167,6 +167,28 @@ public class PFeatureSkel {
       ps[i] = this.params[i].resolveBindings(bindings);
     }
     return create(this.theCompiler, this.srcInfo, this.fnameKey, ps);
+  }
+
+  CastResult tryEnsureConcrete(PTypeSkel.Bindings bindings) {
+    PTypeSkel.Bindings bx = bindings;
+    PTypeSkel[] ps = new PTypeSkel[this.params.length];
+    for (int i = 0; bx != null && i < this.params.length; i++) {
+      PTypeSkel.CastResult cr = this.params[i].tryEnsureConcrete(bx);
+      if (cr != null) {
+        bx = cr.bindings;
+        ps[i] = cr.casted;
+      } else {
+        bx = null;
+      }
+    }
+    CastResult fcr;
+    if (bx != null) {
+      PFeatureSkel f = create(this.theCompiler, this.srcInfo, this.fnameKey, ps);
+      fcr = CastResult.create(f, bx);
+    } else {
+      fcr = null;
+    }
+    return fcr;
   }
 
   PFeatureSkel instanciate(PTypeSkel.InstanciationContext context) {
@@ -387,10 +409,10 @@ public class PFeatureSkel {
       return b;
     }
 
-    String checkFormat() {
+    String checkFormat(PTypeSkel.Pos pos) {
       String e = null;
       for (int i = 0; e == null && i < this.features.length; i++) {
-        e = this.features[i].checkFormat();
+        e = this.features[i].checkFormat(pos);
       }
       return e;
     }
@@ -401,6 +423,28 @@ public class PFeatureSkel {
         fs[i] = this.features[i].resolveBindings(bindings);
       }
       return create(this.srcInfo, fs);
+    }
+
+    ListCastResult tryEnsureConcrete(PTypeSkel.Bindings bindings) {
+      PTypeSkel.Bindings bx = bindings;
+      PFeatureSkel[] fs = new PFeatureSkel[this.features.length];
+      for (int i = 0; bx != null && i < this.features.length; i++) {
+        CastResult cr = this.features[i].tryEnsureConcrete(bx);
+        if (cr != null) {
+          bx = cr.bindings;
+          fs[i] = cr.casted;
+        } else {
+          bx = null;
+        }
+      }
+      ListCastResult flcr;
+      if (bx != null) {
+        List L = create(this.srcInfo, fs);
+        flcr = ListCastResult.create(L, bx);
+      } else {
+        flcr = null;
+      }
+      return flcr;
     }
 
     List instanciate(PTypeSkel.InstanciationContext context) {
@@ -456,16 +500,33 @@ public class PFeatureSkel {
     }
 
     JoinResult joinList(List fs2, PTypeSkel.Bindings bindings) throws CompileException {
-      JoinResult r = JoinResult.create(this.srcInfo, bindings);
+      PTypeSkel.Bindings bx = bindings;
+      JoinResult r = JoinResult.create(this.srcInfo, bx);
+      boolean[] joined = new boolean[fs2.features.length];
+      for (int k = 0; k < joined.length; k++) {
+        joined[k] = false;
+      }
       for (int i = 0; r != null && i < this.features.length; i++) {
         PFeatureSkel f = this.features[i];
-        boolean found = false;
-        for (int j = 0; !found && j < fs2.features.length; j++) {  // search target
-          PFeatureSkel f2 = fs2.features[j];
-          if (f.fnameKey.equals(f2.fnameKey)) {
-            r = f.join(f2, r);
-            found = true;
+        int found = -1;
+        for (int j = 0; found < 0 && j < fs2.features.length; j++) {  // search target
+          if (f.fnameKey.equals(fs2.features[j].fnameKey)) {  // found!
+            found = j;
           }
+        }
+        if (found >= 0) {
+          joined[found] = true;
+          r = f.join(fs2.features[found], r);
+          if (r != null) {
+            bx = r.bindings;
+          }
+        } else {
+          r = r.add(f, bx);  // merge
+        }
+      }
+      for (int k = 0; k < joined.length; k++) {  // merge all items which not joined
+        if (!joined[k]) {
+          r = r.add(fs2.features[k], bx);
         }
       }
       return r;
@@ -478,6 +539,34 @@ public class PFeatureSkel {
       }
       return MFeature.List.create(fs);
     }
+  }
+
+  static class CastResult {
+    PFeatureSkel casted;
+    PTypeSkel.Bindings bindings;
+
+    static CastResult create(PFeatureSkel casted, PTypeSkel.Bindings bindings) {
+      CastResult r = new CastResult();
+      r.casted = casted;
+      r.bindings = bindings;
+      return r;
+    }
+
+    private CastResult() {}
+  }
+
+  static class ListCastResult {
+    List casted;
+    PTypeSkel.Bindings bindings;
+
+    static ListCastResult create(List casted, PTypeSkel.Bindings bindings) {
+      ListCastResult r = new ListCastResult();
+      r.casted = casted;
+      r.bindings = bindings;
+      return r;
+    }
+
+    private ListCastResult() {}
   }
 
   static class JoinResult {
@@ -505,8 +594,6 @@ public class PFeatureSkel {
       return (this.staged.size() > 0)? 
         List.create(this.srcInfo, this.staged.toArray(new PFeatureSkel[this.staged.size()])):
         null;
-
-      // return List.create(this.srcInfo, this.staged.toArray(new PFeatureSkel[this.staged.size()]));
     }
   }
 

@@ -45,6 +45,15 @@ public class PTypeRefSkel implements PTypeSkel {
     return t;
   }
 
+  PTypeRefSkel openForVar(boolean requiresConcrete) {
+    PTypeSkel[] ps = new PTypeSkel[this.params.length];
+    for (int i = 0; i < ps.length; i++) {
+      PTypeVarSlot s = PTypeVarSlot.create();
+      ps[i] = PTypeVarSkel.create(this.theCompiler, this.srcInfo, null, s, requiresConcrete, null);
+    }
+    return create(this.theCompiler, this.srcInfo, this.tconKey, ps);
+  }
+
   PFeatureSkel.List getFeatures() throws CompileException {
     if (this.features == null) {
       this.calcFeatures();
@@ -57,7 +66,7 @@ public class PTypeRefSkel implements PTypeSkel {
     PTypeRefSkel sig = dd.getTypeSig();
     PFeatureSkel[] fs = new PFeatureSkel[dd.getFeatureImplCount()];
     for (int i = 0; i < fs.length; i++) {
-      PTypeSkel.Bindings bx = PTypeSkel.Bindings.create(new ArrayList<PTypeVarSlot>());
+      PTypeSkel.Bindings bx = PTypeSkel.Bindings.create();
       for (int j = 0; j < sig.params.length; j++) {
         // sig param does not include type ref, so width does not mean; only to cause binding of var actually
         if ((bx = sig.params[j].accept(this.params[j], bx)) == null) {
@@ -173,6 +182,14 @@ public class PTypeRefSkel implements PTypeSkel {
     return n;
   }
 
+  public boolean includesVar(PTypeVarSlot varSlot, PTypeSkel.Bindings bindings) {
+    boolean b = false;
+    for (int i = 0; !b && i < this.params.length; i++) {
+      b = this.params[i].includesVar(varSlot, bindings);
+    }
+    return b;
+  }
+
   public PTypeRefSkel resolveBindings(PTypeSkel.Bindings bindings) {
     PTypeRefSkel tr;
     PTypeSkel[] ps = new PTypeSkel[this.params.length];
@@ -190,6 +207,28 @@ public class PTypeRefSkel implements PTypeSkel {
       ps[i] = this.params[i].instanciate(context);
     }
     return create(this.theCompiler, this.srcInfo, this.tconKey, ps);
+  }
+
+  public PTypeSkel.CastResult tryEnsureConcrete(PTypeSkel.Bindings bindings) {
+    PTypeSkel.Bindings bx = bindings;
+    PTypeSkel.CastResult cr;
+    PTypeSkel[] ps = new PTypeSkel[this.params.length];
+    for (int i = 0; bx != null && i < ps.length; i++) {
+      cr = this.params[i].tryEnsureConcrete(bx);
+      if (cr != null) {
+        bx = cr.bindings;
+        ps[i] = cr.casted;
+      } else {
+        bx = null;
+      }
+    }
+    if (bx != null) {
+      PTypeRefSkel t = create(this.theCompiler, this.srcInfo, this.tconKey, ps);
+      cr = PTypeSkel.CastResult.create(t, bx);
+    } else {
+      cr = null;
+    }
+    return cr;
   }
 
   public PTypeSkel.Bindings accept(PTypeSkel type, PTypeSkel.Bindings bindings) throws CompileException {
@@ -309,8 +348,11 @@ public class PTypeRefSkel implements PTypeSkel {
 /* DEBUG */ if (PTypeGraph.DEBUG > 1) {
   System.out.print("PTypeRefSkel#acceptGenericVar 4 "); System.out.print(this); System.out.print(" "); System.out.print(tv); System.out.print(" "); System.out.println(bx);
 }
-      bx = this.castVarToMe(tv, bx);
-      bx = this.accept(tv, bx);
+      PTypeSkel.CastResult cr = tv.castToSome(this, bx);
+      bx = this.accept(cr.casted, cr.bindings);
+      // PTypeRefSkel o = this.openForVar(tv.requiresConcrete);
+      // bx = bx.bind(tv, o);
+      // bx = this.accept(o, bx);
     } else {
 /* DEBUG */ if (PTypeGraph.DEBUG > 1) {
   System.out.print("PTypeRefSkel#acceptGenericVar 5 "); System.out.print(this); System.out.print(" "); System.out.print(tv); System.out.print(" "); System.out.println(bx);
@@ -329,8 +371,11 @@ public class PTypeRefSkel implements PTypeSkel {
 /* DEBUG */ if (PTypeGraph.DEBUG > 1) {
   System.out.print("PTypeRefSkel#acceptGenericAnonym 1 "); System.out.print(this); System.out.print(" "); System.out.print(tv); System.out.print(" "); System.out.println(bx);
 }
-      bx = this.castVarToMe(tv, bx);
-      bx = this.accept(tv, bx);
+      PTypeSkel.CastResult cr = tv.castToSome(this, bx);
+      bx = this.accept(cr.casted, cr.bindings);
+      // PTypeRefSkel o = this.openForVar(tv.requiresConcrete);
+      // bx = bx.bind(tv, o);
+      // bx = this.accept(o, bx);
     } else {
 /* DEBUG */ if (PTypeGraph.DEBUG > 1) {
   System.out.print("PTypeRefSkel#acceptGenericAnonym 2 "); System.out.print(this); System.out.print(" "); System.out.print(tv); System.out.print(" "); System.out.println(bx);
@@ -454,36 +499,13 @@ public class PTypeRefSkel implements PTypeSkel {
 /* DEBUG */ if (PTypeGraph.DEBUG > 1) {
   System.out.print("PTypeRefSkel#requireGenericVar 5 "); System.out.print(this); System.out.print(" "); System.out.print(tv); System.out.print(" "); System.out.println(bx);
 }
-      bx = this.castVarToMe(tv, bx);
-      bx = this.require(tv, bx);
+      PTypeSkel.CastResult cr = tv.castToSome(this, bx);
+      bx = this.require(cr.casted, cr.bindings);
+      // PTypeRefSkel o = this.openForVar(tv.requiresConcrete);
+      // bx = bx.bind(tv, o);
+      // bx = this.require(o, bx);
     }
     return bx;
-  }
-
-   PTypeSkel.Bindings castVarToMe(PTypeVarSkel var, PTypeSkel.Bindings bindings) {
-/* DEBUG */ if (PTypeGraph.DEBUG > 1) {
-  System.out.print("PTypeRefSkel#castVarToMe "); System.out.print(this); System.out.print(" "); System.out.print(var); System.out.print(" "); System.out.println(bindings);
-}
-    PTypeRefSkel t = new PTypeRefSkel();
-    t.theCompiler = this.theCompiler;
-    t.srcInfo = this.srcInfo;
-    t.tconKey = this.tconKey;
-    t.params = new PTypeSkel[this.params.length];
-    for (int i = 0; i < t.params.length; i++) {
-      PTypeVarSkel v;
-        PTypeVarSlot s = PTypeVarSlot.create();
-        v = PTypeVarSkel.create(this.theCompiler, this.srcInfo, null, s, var.requiresConcrete, null);
-      t.params[i] = v;
-    }
-    return bindings.bind(var, t);
-  }
-
-  public boolean includesVar(PTypeVarSlot varSlot, PTypeSkel.Bindings bindings) {
-    boolean b = false;
-    for (int i = 0; !b && i < this.params.length; i++) {
-      b = this.params[i].includesVar(varSlot, bindings);
-    }
-    return b;
   }
 
   public PTypeSkel join(PTypeSkel type, List<PTypeVarSlot> givenTVarList)  throws CompileException{
@@ -636,25 +658,25 @@ if (PTypeGraph.DEBUG > 1) {
     return tr;
   }
 
-  public String checkFormat(boolean atRet) {
+  public String checkFormat(PTypeSkel.Pos pos) {
     String e;
     if (isBottom(this)) {
-      e = atRet? null: "\"<_>\" is not allowed";
+      e = pos.isAtRet()? null: "\"<_>\" is not allowed";
     } else if (isTuple(this)) {
       e = (this.params.length > 1)? null: "Too few parameter for tuple";
       for (int i = 0; e == null && i < this.params.length; i++) {
-        e = this.params[i].checkFormat(false);
+        e = this.params[i].checkFormat(pos.setAtRet(false));
       }
     } else if (isFun(this)) {
       e = (this.params.length > 0)? null: "Too few parameters for fun";
       for (int i = 0; e == null && i < this.params.length - 1; i++) {
-        e = this.params[i].checkFormat(false);
+        e = this.params[i].checkFormat(pos.setAtRet(false));
       }
-      e = (e != null)? e: this.params[this.params.length - 1].checkFormat(true);
+      e = (e != null)? e: this.params[this.params.length - 1].checkFormat(pos.setAtRet(true));
     } else {
       e = null;
       for (int i = 0; e == null && i < this.params.length; i++) {
-        e = this.params[i].checkFormat(false);
+        e = this.params[i].checkFormat(pos.setAtRet(false));
       }
     }
     return e;

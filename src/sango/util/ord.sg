@@ -66,7 +66,7 @@ eval <*T[ a'ord ]> *FX incarnate @public -> <T ord_inc> {
   FX (FX _feature_a'ord) ord_inc$
 } ;;
 
-eval as_a'eq -> <<*T[ a'ord ] ord_inc> eq_fs> {
+eval as_a'eq -> <<*T ord_inc> eq_fs> {
   eq?_f:
     \ <*TT ord_inc> *X0 <TT ord_inc> *X1 -> <bool> {
       X0 = *Y0 *Fo ord_inc$,
